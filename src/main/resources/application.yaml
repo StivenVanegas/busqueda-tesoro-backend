@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: busqueda-tesoro-api
+  profiles:
+    # Perfil por defecto en local. En producción: SPRING_PROFILES_ACTIVE=prod
+    default: dev
+  jpa:
+    open-in-view: false
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  minecraft:
+    # API pública de Mojang para resolver nombre de jugador -> UUID
+    mojang-api-url: https://api.mojang.com
+    # Host del servidor de Minecraft del evento (para consultar estado / jugadores)
+    server-host: ${MINECRAFT_SERVER_HOST:}
+    server-port: ${MINECRAFT_SERVER_PORT:25565}
+  twitch:
+    api-url: https://api.twitch.tv/helix
+    auth-url: https://id.twitch.tv/oauth2
+    # Nunca escribas aquí los valores reales: defínelos como variables de entorno
+    client-id: ${TWITCH_CLIENT_ID:}
+    client-secret: ${TWITCH_CLIENT_SECRET:}
