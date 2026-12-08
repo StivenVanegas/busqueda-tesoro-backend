@@ -38,7 +38,9 @@ En local se leen del archivo `.env` (no se sube a git). En el servidor, defínel
 | `DB_URL` | URL JDBC, p. ej. `jdbc:postgresql://<host>/neondb?sslmode=require&channelBinding=require` |
 | `DB_USERNAME`, `DB_PASSWORD` | Credenciales de la base de datos |
 | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Credenciales de la app en dev.twitch.tv (opcional) |
-| `MINECRAFT_SERVER_HOST`, `MINECRAFT_SERVER_PORT` | Servidor de Minecraft del evento (opcional) |
+| `MINECRAFT_SERVER_HOST` | Servidor de Minecraft del evento, como se escribe en el juego (`play.ejemplo.com` o `play.ejemplo.com:25566`). Opcional |
+| `MINECRAFT_SERVER_PORT` | Puerto del servidor. Si se omite, se usa el registro DNS SRV o el 25565 |
+| `MINECRAFT_SERVER_NAME` | Nombre del servidor que se muestra en la página (Minecraft no lo envía) |
 | `APP_CORS_ALLOWED_ORIGINS` | Orígenes permitidos (por defecto `http://localhost:4200`) |
 | `PORT` | Puerto HTTP (por defecto 8080) |
 
@@ -52,6 +54,7 @@ En local se leen del archivo `.env` (no se sube a git). En el servidor, defínel
 | `POST /api/jugadores` `{ "nombre": "Steve" }` | Valida el nombre con Mojang, registra al jugador y devuelve su progreso |
 | `GET /api/jugadores/{uuid}/progreso` | Pistas desbloqueadas, total de pistas y si completó la búsqueda |
 | `POST /api/jugadores/{uuid}/palabras-clave` `{ "palabraClave": "..." }` | Intenta desbloquear la siguiente pista |
+| `GET /api/servidor/estado` | Estado del servidor de Minecraft: en línea, jugadores conectados/máximo, versión, nombre, ícono y descripción (MOTD) con colores. Se guarda 30 s en caché |
 | `GET /api/status` | Comprueba que la API responde |
 | `GET /actuator/health` | Salud de la aplicación |
 
@@ -89,5 +92,5 @@ GROUP BY j.nombre ORDER BY pistas DESC, ultima;
 - `servicio` – reglas de la búsqueda (secuencia de pistas, registro de jugadores)
 - `dominio` – entidades JPA: `Pista`, `Jugador`, `Descubrimiento`
 - `repositorio` – acceso a datos (Spring Data JPA)
-- `minecraft` – cliente de la API de Mojang
+- `minecraft` – cliente de la API de Mojang y consulta de estado del servidor (protocolo Server List Ping, no requiere ser administrador)
 - `config` – configuración (CORS, propiedades `app.*`, reloj)

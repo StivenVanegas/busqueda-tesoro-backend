@@ -32,9 +32,12 @@ app:
   minecraft:
     # API pública de Mojang para validar nombres de jugador y obtener su UUID
     mojang-api-url: https://api.mojang.com
-    # Host del servidor de Minecraft del evento (para consultar estado / jugadores)
+    # Servidor del evento, tal como se escribe en Minecraft: "play.ejemplo.com" o "play.ejemplo.com:25566"
     server-host: ${MINECRAFT_SERVER_HOST:}
-    server-port: ${MINECRAFT_SERVER_PORT:25565}
+    # Opcional: si se omite se usa el registro DNS SRV del host o el 25565
+    server-port: ${MINECRAFT_SERVER_PORT:}
+    # Nombre que se muestra en la página (Minecraft no lo envía: cada jugador lo pone en su lista)
+    server-name: ${MINECRAFT_SERVER_NAME:}
   twitch:
     api-url: https://api.twitch.tv/helix
     auth-url: https://id.twitch.tv/oauth2

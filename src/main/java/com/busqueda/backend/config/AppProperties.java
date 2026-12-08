@@ -13,7 +13,12 @@ public record AppProperties(Cors cors, Minecraft minecraft, Twitch twitch) {
 	public record Cors(List<String> allowedOrigins) {
 	}
 
-	public record Minecraft(String mojangApiUrl, String serverHost, int serverPort) {
+	/**
+	 * @param serverHost dirección del servidor del evento ("host" o "host:puerto"); vacío si no se configuró
+	 * @param serverPort puerto; si es null se busca el registro DNS SRV y si no, 25565
+	 * @param serverName nombre del servidor que se muestra en la página
+	 */
+	public record Minecraft(String mojangApiUrl, String serverHost, Integer serverPort, String serverName) {
 	}
 
 	public record Twitch(String apiUrl, String authUrl, String clientId, String clientSecret) {
