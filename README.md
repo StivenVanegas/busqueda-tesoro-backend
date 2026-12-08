@@ -2,42 +2,92 @@
 
 Parte de la **Búsqueda del Tesoro – Minecraft**: página web donde los jugadores ingresan las palabras clave que encuentran explorando el mundo y reciben el mensaje con la siguiente pista.
 
-API REST en Java 21 + Spring Boot 4.2 (Maven). El frontend (Angular) vive en otro repositorio.
+API REST en Java 21 + Spring Boot 4.2 (Maven) con PostgreSQL (Neon). El frontend (Angular) vive en otro repositorio.
 
-Requisitos: **JDK 21** (`JAVA_HOME` debe apuntar a él).
-No hace falta instalar Maven: se usa el wrapper `mvnw`.
+## Cómo funciona
+
+1. El jugador ingresa su nombre de Minecraft. Se valida con la API de Mojang y se guarda con su
+   **UUID** (no cambia aunque el jugador se cambie el nombre).
+2. Las pistas tienen un **orden**. Una palabra clave solo es aceptada si corresponde a la
+   *siguiente* pista del jugador: no se puede obtener la pista 2 sin haber desbloqueado la 1.
+3. Al acertar, se registra el descubrimiento (jugador, pista, fecha) y se devuelve el mensaje.
+4. La comparación ignora mayúsculas, tildes y espacios extra. Repetir una palabra ya resuelta
+   vuelve a mostrar su mensaje sin error.
+
+## Ejecutar
+
+Requisitos: **JDK 21** (`JAVA_HOME` debe apuntar a él). No hace falta instalar Maven: se usa el wrapper.
+
+1. Copia `.env.example` como `.env` y completa la conexión a la base de datos.
+2. Ejecuta:
 
 ```powershell
 .\mvnw.cmd spring-boot:run     # levanta en http://localhost:8080
-.\mvnw.cmd test                # ejecuta las pruebas
+.\mvnw.cmd test                # pruebas (usan H2 en memoria, no tocan Neon)
 ```
 
-Endpoints iniciales:
-
-| URL | Descripción |
-|-----|-------------|
-| `GET /api/status` | Comprueba que la API responde |
-| `GET /actuator/health` | Salud de la aplicación |
-| `/h2-console` | Consola de la base de datos (solo perfil `dev`) |
-
-## Perfiles
-
-- **dev** (por defecto): base de datos H2 en archivo `data/`, no requiere instalar nada.
-- **prod**: PostgreSQL. Activar con `SPRING_PROFILES_ACTIVE=prod`.
+Al arrancar, **Flyway** crea o actualiza las tablas (`src/main/resources/db/migration`).
+Para cambiar el esquema, agrega un archivo nuevo `V2__descripcion.sql`; nunca edites uno ya aplicado.
 
 ## Variables de entorno
 
+En local se leen del archivo `.env` (no se sube a git). En el servidor, defínelas como variables de entorno reales.
+
 | Variable | Uso |
 |----------|-----|
-| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Credenciales de la app en dev.twitch.tv |
-| `MINECRAFT_SERVER_HOST`, `MINECRAFT_SERVER_PORT` | Servidor de Minecraft del evento |
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL (perfil `prod`) |
+| `DB_URL` | URL JDBC, p. ej. `jdbc:postgresql://<host>/neondb?sslmode=require&channelBinding=require` |
+| `DB_USERNAME`, `DB_PASSWORD` | Credenciales de la base de datos |
+| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Credenciales de la app en dev.twitch.tv (opcional) |
+| `MINECRAFT_SERVER_HOST`, `MINECRAFT_SERVER_PORT` | Servidor de Minecraft del evento (opcional) |
 | `APP_CORS_ALLOWED_ORIGINS` | Orígenes permitidos (por defecto `http://localhost:4200`) |
 | `PORT` | Puerto HTTP (por defecto 8080) |
 
-Los secretos nunca se escriben en `application.yaml`; solo como variables de entorno.
+> Neon entrega la URL como `postgresql://usuario:clave@host/db?...`. Para JDBC antepone `jdbc:`,
+> saca usuario y clave a `DB_USERNAME`/`DB_PASSWORD` y usa `channelBinding` en lugar de `channel_binding`.
+
+## API
+
+| Método y ruta | Descripción |
+|---------------|-------------|
+| `POST /api/jugadores` `{ "nombre": "Steve" }` | Valida el nombre con Mojang, registra al jugador y devuelve su progreso |
+| `GET /api/jugadores/{uuid}/progreso` | Pistas desbloqueadas, total de pistas y si completó la búsqueda |
+| `POST /api/jugadores/{uuid}/palabras-clave` `{ "palabraClave": "..." }` | Intenta desbloquear la siguiente pista |
+| `GET /api/status` | Comprueba que la API responde |
+| `GET /actuator/health` | Salud de la aplicación |
+
+Los errores siguen el formato ProblemDetail (RFC 9457): `detail` trae el mensaje para el jugador y
+`codigo` un valor estable: `NOMBRE_NO_EXISTE`, `JUGADOR_NO_REGISTRADO`, `PALABRA_INCORRECTA`,
+`BUSQUEDA_COMPLETADA`, `MINECRAFT_NO_DISPONIBLE`, `DATOS_INVALIDOS`, `CONFLICTO`.
+
+Las respuestas nunca incluyen las palabras clave.
+
+## Cargar las pistas
+
+Este repositorio es público: **las palabras clave y mensajes reales no se escriben en el código**.
+Se cargan directamente en la base de datos, por ejemplo desde el *SQL Editor* de Neon:
+
+```sql
+INSERT INTO pista (orden, palabra_clave, mensaje) VALUES
+  (1, 'ejemplo uno', 'Mensaje que lleva a la pista 2'),
+  (2, 'ejemplo dos', 'Mensaje que lleva a la pista 3');
+```
+
+- `orden` define la secuencia (puede tener huecos: 1, 2, 5…).
+- Al desbloquear la última pista, el jugador ve su mensaje como final de la búsqueda.
+
+Consultar el progreso de los jugadores:
+
+```sql
+SELECT j.nombre, count(d.id) AS pistas, max(d.descubierto_en) AS ultima
+FROM jugador j LEFT JOIN descubrimiento d ON d.jugador_id = j.id
+GROUP BY j.nombre ORDER BY pistas DESC, ultima;
+```
 
 ## Estructura de paquetes (`com.busqueda.backend`)
 
-- `api` – controladores REST
-- `config` – configuración (CORS, propiedades `app.*`)
+- `api` – controladores REST, DTOs y manejo de errores
+- `servicio` – reglas de la búsqueda (secuencia de pistas, registro de jugadores)
+- `dominio` – entidades JPA: `Pista`, `Jugador`, `Descubrimiento`
+- `repositorio` – acceso a datos (Spring Data JPA)
+- `minecraft` – cliente de la API de Mojang
+- `config` – configuración (CORS, propiedades `app.*`, reloj)

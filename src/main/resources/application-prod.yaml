@@ -1,9 +1,0 @@
-# Perfil de producción: PostgreSQL configurado por variables de entorno.
-spring:
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/busqueda}
-    username: ${DB_USERNAME:busqueda}
-    password: ${DB_PASSWORD:}
-  jpa:
-    hibernate:
-      ddl-auto: validate
