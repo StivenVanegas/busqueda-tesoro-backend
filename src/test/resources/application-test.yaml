@@ -3,3 +3,13 @@ spring:
     url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
     username: sa
     password: ""
+
+# Las pruebas no usan los valores del .env local: sin servicios externos configurados
+app:
+  minecraft:
+    server-host: ""
+    server-name: ""
+  twitch:
+    client-id: ""
+    client-secret: ""
+    channel: ""

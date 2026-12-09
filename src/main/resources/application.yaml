@@ -44,3 +44,5 @@ app:
     # Nunca escribas aquí los valores reales: defínelos como variables de entorno
     client-id: ${TWITCH_CLIENT_ID:}
     client-secret: ${TWITCH_CLIENT_SECRET:}
+    # Canal de Twitch que se muestra en el encabezado (login, p. ej. "linnaqt")
+    channel: ${TWITCH_CHANNEL:}

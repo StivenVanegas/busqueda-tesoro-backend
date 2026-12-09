@@ -37,7 +37,8 @@ En local se leen del archivo `.env` (no se sube a git). En el servidor, defínel
 |----------|-----|
 | `DB_URL` | URL JDBC, p. ej. `jdbc:postgresql://<host>/neondb?sslmode=require&channelBinding=require` |
 | `DB_USERNAME`, `DB_PASSWORD` | Credenciales de la base de datos |
-| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Credenciales de la app en dev.twitch.tv (opcional) |
+| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Credenciales de una app de Twitch (ver abajo). Opcional |
+| `TWITCH_CHANNEL` | Canal de Twitch que se muestra en la página (p. ej. `linnaqt`) |
 | `MINECRAFT_SERVER_HOST` | Servidor de Minecraft del evento, como se escribe en el juego (`play.ejemplo.com` o `play.ejemplo.com:25566`). Opcional |
 | `MINECRAFT_SERVER_PORT` | Puerto del servidor. Si se omite, se usa el registro DNS SRV o el 25565 |
 | `MINECRAFT_SERVER_NAME` | Nombre del servidor que se muestra en la página (Minecraft no lo envía) |
@@ -55,6 +56,7 @@ En local se leen del archivo `.env` (no se sube a git). En el servidor, defínel
 | `GET /api/jugadores/{uuid}/progreso` | Pistas desbloqueadas, total de pistas y si completó la búsqueda |
 | `POST /api/jugadores/{uuid}/palabras-clave` `{ "palabraClave": "..." }` | Intenta desbloquear la siguiente pista |
 | `GET /api/servidor/estado` | Estado del servidor de Minecraft: en línea, jugadores conectados/máximo, versión, nombre, ícono y descripción (MOTD) con colores. Se guarda 30 s en caché |
+| `GET /api/twitch/estado` | Canal de Twitch: en vivo u offline, nombre, foto, título y juego (del stream en vivo o del último stream) y, en vivo, espectadores. Se guarda 60 s en caché |
 | `GET /api/status` | Comprueba que la API responde |
 | `GET /actuator/health` | Salud de la aplicación |
 
@@ -63,6 +65,15 @@ Los errores siguen el formato ProblemDetail (RFC 9457): `detail` trae el mensaje
 `BUSQUEDA_COMPLETADA`, `MINECRAFT_NO_DISPONIBLE`, `DATOS_INVALIDOS`, `CONFLICTO`.
 
 Las respuestas nunca incluyen las palabras clave.
+
+## Credenciales de Twitch
+
+1. Entra a https://dev.twitch.tv/console/apps (la cuenta de Twitch necesita la verificación en dos pasos activada).
+2. *Register Your Application*: nombre libre, *OAuth Redirect URL* `http://localhost`, categoría *Website Integration*, tipo de cliente *Confidential*.
+3. Copia el *Client ID* y genera un *Client Secret* (*New Secret*).
+4. Ponlos en `.env` como `TWITCH_CLIENT_ID` y `TWITCH_CLIENT_SECRET`.
+
+La app solo lee datos públicos (token de aplicación); nadie tiene que iniciar sesión con Twitch.
 
 ## Cargar las pistas
 
@@ -93,4 +104,5 @@ GROUP BY j.nombre ORDER BY pistas DESC, ultima;
 - `dominio` – entidades JPA: `Pista`, `Jugador`, `Descubrimiento`
 - `repositorio` – acceso a datos (Spring Data JPA)
 - `minecraft` – cliente de la API de Mojang y consulta de estado del servidor (protocolo Server List Ping, no requiere ser administrador)
+- `twitch` – cliente de la API Helix de Twitch
 - `config` – configuración (CORS, propiedades `app.*`, reloj)

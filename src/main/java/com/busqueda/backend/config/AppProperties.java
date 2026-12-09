@@ -21,11 +21,20 @@ public record AppProperties(Cors cors, Minecraft minecraft, Twitch twitch) {
 	public record Minecraft(String mojangApiUrl, String serverHost, Integer serverPort, String serverName) {
 	}
 
-	public record Twitch(String apiUrl, String authUrl, String clientId, String clientSecret) {
+	/**
+	 * @param channel login del canal que se muestra en la página
+	 */
+	public record Twitch(String apiUrl, String authUrl, String clientId, String clientSecret, String channel) {
 
+		/** Hay credenciales para usar la API de Twitch. */
 		public boolean isConfigured() {
 			return clientId != null && !clientId.isBlank()
 					&& clientSecret != null && !clientSecret.isBlank();
+		}
+
+		/** Hay credenciales y un canal que mostrar. */
+		public boolean tieneCanal() {
+			return isConfigured() && channel != null && !channel.isBlank();
 		}
 	}
 }
