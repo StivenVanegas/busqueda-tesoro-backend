@@ -27,6 +27,10 @@ management:
         include: health,info
 
 app:
+  penalizacion:
+    # Errores seguidos que provocan la penalización y cuánto dura
+    max-errores: 3
+    duracion: 4h
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:4200}
   minecraft:

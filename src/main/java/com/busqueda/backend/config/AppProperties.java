@@ -1,5 +1,6 @@
 package com.busqueda.backend.config;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -8,9 +9,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Configuración propia de la aplicación (prefijo {@code app} en application.yaml).
  */
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(Cors cors, Minecraft minecraft, Twitch twitch) {
+public record AppProperties(Cors cors, Minecraft minecraft, Twitch twitch, Penalizacion penalizacion) {
 
 	public record Cors(List<String> allowedOrigins) {
+	}
+
+	/**
+	 * @param maxErrores errores seguidos que provocan la penalización
+	 * @param duracion   cuánto tiempo queda bloqueado el jugador
+	 */
+	public record Penalizacion(int maxErrores, Duration duracion) {
 	}
 
 	/**

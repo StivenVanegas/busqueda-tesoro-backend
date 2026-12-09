@@ -35,7 +35,7 @@ class EstadoTwitchServiceTests {
 		var properties = new AppProperties(new AppProperties.Cors(List.of()),
 				new AppProperties.Minecraft("https://api.mojang.com", "", null, null),
 				new AppProperties.Twitch("https://api.twitch.tv/helix", "https://id.twitch.tv/oauth2", clientId,
-						"secreto", canal));
+						"secreto", canal), null);
 		return new EstadoTwitchService(cliente, properties, reloj);
 	}
 

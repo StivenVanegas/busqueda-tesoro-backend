@@ -30,7 +30,9 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
 		if (ex.getTipo() == BusquedaException.Tipo.MINECRAFT_NO_DISPONIBLE) {
 			log.warn("API de Mojang no disponible", ex.getCause());
 		}
-		return problema(ex.getTipo().status(), ex.getTipo().name(), ex.getMessage());
+		ProblemDetail problema = problema(ex.getTipo().status(), ex.getTipo().name(), ex.getMessage());
+		ex.getPropiedades().forEach(problema::setProperty);
+		return problema;
 	}
 
 	/** Dos envíos simultáneos de la misma palabra: el segundo choca con la restricción única. */

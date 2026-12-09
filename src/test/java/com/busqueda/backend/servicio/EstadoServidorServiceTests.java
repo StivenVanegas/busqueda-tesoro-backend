@@ -28,7 +28,7 @@ class EstadoServidorServiceTests {
 
 	private EstadoServidorService servicio(String host) {
 		var properties = new AppProperties(new AppProperties.Cors(List.of()),
-				new AppProperties.Minecraft("https://api.mojang.com", host, 25565, "Cuyolandia"), null);
+				new AppProperties.Minecraft("https://api.mojang.com", host, 25565, "Cuyolandia"), null, null);
 		return new EstadoServidorService(cliente, properties, reloj);
 	}
 

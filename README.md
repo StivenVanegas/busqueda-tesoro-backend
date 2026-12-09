@@ -13,6 +13,10 @@ API REST en Java 21 + Spring Boot 4.2 (Maven) con PostgreSQL (Neon). El frontend
 3. Al acertar, se registra el descubrimiento (jugador, pista, fecha) y se devuelve el mensaje.
 4. La comparación ignora mayúsculas, tildes y espacios extra. Repetir una palabra ya resuelta
    vuelve a mostrar su mensaje sin error.
+5. **Penalización**: cada palabra errada (o de una pista que aún no le toca) suma un error. Al
+   llegar a 3 errores seguidos el jugador no puede enviar palabras durante 4 horas (responde 429).
+   Los errores vuelven a cero al desbloquear una pista o al terminar la penalización. Ambos valores
+   se cambian en `application.yaml` (`app.penalizacion.max-errores` y `app.penalizacion.duracion`).
 
 ## Ejecutar
 
@@ -53,9 +57,10 @@ En local se leen del archivo `.env` (no se sube a git). En el servidor, defínel
 | Método y ruta | Descripción |
 |---------------|-------------|
 | `POST /api/jugadores` `{ "nombre": "Steve" }` | Valida el nombre con Mojang, registra al jugador y devuelve su progreso |
-| `GET /api/jugadores/{uuid}/progreso` | Pistas desbloqueadas, total de pistas y si completó la búsqueda |
+| `GET /api/jugadores/{uuid}/progreso` | Pistas desbloqueadas, total de pistas, si completó la búsqueda, `errores`, `maxErrores` y `penalizadoHasta` (fin de la penalización activa o `null`) |
 | `POST /api/jugadores/{uuid}/palabras-clave` `{ "palabraClave": "..." }` | Intenta desbloquear la siguiente pista |
 | `GET /api/ranking?jugador={uuid}` | Top 10 de jugadores con más pistas desbloqueadas (a igual cantidad, primero quien llegó antes a su última pista). Con `jugador` (opcional), si ese jugador no está en el top se devuelve su puesto en `miPuesto` |
+| `GET /api/penalizaciones` | Jugadores penalizados ahora (`penalizados`, con `penalizadoHasta`) y jugadores con al menos un error (`conErrores`), más la configuración (`maxErrores`, `duracionMinutos`) |
 | `GET /api/servidor/estado` | Estado del servidor de Minecraft: en línea, jugadores conectados/máximo, versión, nombre, ícono y descripción (MOTD) con colores. Se guarda 30 s en caché |
 | `GET /api/twitch/estado` | Canal de Twitch: en vivo u offline, nombre, foto, título y juego (del stream en vivo o del último stream) y, en vivo, espectadores. Se guarda 60 s en caché |
 | `GET /api/status` | Comprueba que la API responde |
@@ -63,7 +68,9 @@ En local se leen del archivo `.env` (no se sube a git). En el servidor, defínel
 
 Los errores siguen el formato ProblemDetail (RFC 9457): `detail` trae el mensaje para el jugador y
 `codigo` un valor estable: `NOMBRE_NO_EXISTE`, `JUGADOR_NO_REGISTRADO`, `PALABRA_INCORRECTA`,
-`BUSQUEDA_COMPLETADA`, `MINECRAFT_NO_DISPONIBLE`, `DATOS_INVALIDOS`, `CONFLICTO`.
+`JUGADOR_PENALIZADO`, `BUSQUEDA_COMPLETADA`, `MINECRAFT_NO_DISPONIBLE`, `DATOS_INVALIDOS`, `CONFLICTO`.
+`PALABRA_INCORRECTA` (422) incluye `errores` e `intentosRestantes`; `JUGADOR_PENALIZADO` (429)
+incluye `penalizadoHasta`.
 
 Las respuestas nunca incluyen las palabras clave.
 
