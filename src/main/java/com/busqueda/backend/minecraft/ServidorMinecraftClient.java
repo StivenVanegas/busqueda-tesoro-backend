@@ -43,10 +43,12 @@ public class ServidorMinecraftClient {
 	}
 
 	/**
+	 * @param encendido   false si quien respondió es un proxy del hosting con el servidor apagado
+	 *                    o dormido (exaroton responde así: protocolo -1 y versión "◉ Sleeping")
 	 * @param descripcion texto del servidor (MOTD) con sus colores
 	 * @param icono       ícono 64x64 como data URI PNG, o null si el servidor no tiene
 	 */
-	public record Respuesta(String version, int jugadoresConectados, int jugadoresMaximo, long latenciaMs,
+	public record Respuesta(boolean encendido, String version, int jugadoresConectados, int jugadoresMaximo, long latenciaMs,
 			List<TextoMinecraft.Segmento> descripcion, String icono) {
 	}
 
@@ -90,6 +92,7 @@ public class ServidorMinecraftClient {
 
 			EstadoJson estado = objectMapper.readValue(json, EstadoJson.class);
 			return new Respuesta(
+					encendido(estado.version()),
 					estado.version() != null ? estado.version().name() : null,
 					estado.players() != null ? estado.players().online() : 0,
 					estado.players() != null ? estado.players().max() : 0,
@@ -105,7 +108,15 @@ public class ServidorMinecraftClient {
 	private record EstadoJson(VersionJson version, JugadoresJson players, Object description, String favicon) {
 	}
 
-	private record VersionJson(String name) {
+	private record VersionJson(String name, Integer protocol) {
+	}
+
+	/**
+	 * Un servidor de Minecraft real informa su número de protocolo (p. ej. 763 para 1.20.1). Los
+	 * proxies de los hostings, que responden mientras el servidor está apagado, informan -1.
+	 */
+	private static boolean encendido(VersionJson version) {
+		return version == null || version.protocol() == null || version.protocol() >= 0;
 	}
 
 	private record JugadoresJson(int online, int max) {

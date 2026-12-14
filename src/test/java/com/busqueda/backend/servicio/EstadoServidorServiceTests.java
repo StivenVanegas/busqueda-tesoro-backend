@@ -41,7 +41,7 @@ class EstadoServidorServiceTests {
 
 	@Test
 	void guardaElEstadoDuranteUnosSegundos() throws Exception {
-		given(cliente.consultar(any())).willReturn(new ServidorMinecraftClient.Respuesta("1.21.4", 5, 20, 40,
+		given(cliente.consultar(any())).willReturn(new ServidorMinecraftClient.Respuesta(true, "1.21.4", 5, 20, 40,
 				TextoMinecraft.aSegmentos("§2Hola"), ICONO));
 		var servicio = servicio("play.ejemplo.com");
 
@@ -62,7 +62,7 @@ class EstadoServidorServiceTests {
 
 	@Test
 	void conservaElIconoCuandoElServidorSeApaga() throws Exception {
-		given(cliente.consultar(any())).willReturn(new ServidorMinecraftClient.Respuesta("1.21.4", 5, 20, 40, List.of(), ICONO))
+		given(cliente.consultar(any())).willReturn(new ServidorMinecraftClient.Respuesta(true, "1.21.4", 5, 20, 40, List.of(), ICONO))
 				.willThrow(new IOException("Connection refused"));
 		var servicio = servicio("play.ejemplo.com");
 		servicio.estado();
@@ -72,6 +72,17 @@ class EstadoServidorServiceTests {
 		assertThat(apagado.enLinea()).isFalse();
 		assertThat(apagado.icono()).isEqualTo(ICONO);
 		assertThat(apagado.nombre()).isEqualTo("Cuyolandia");
+	}
+
+	@Test
+	void reportaFueraDeLineaSiRespondeElProxyDelHosting() throws Exception {
+		given(cliente.consultar(any())).willReturn(
+				new ServidorMinecraftClient.Respuesta(false, "§9◉ Sleeping", 0, 30, 40, List.of(), ICONO));
+		var estado = servicio("play.ejemplo.com").estado();
+		assertThat(estado.enLinea()).isFalse();
+		assertThat(estado.jugadoresConectados()).isNull();
+		assertThat(estado.descripcion()).isEmpty();
+		assertThat(estado.icono()).isEqualTo(ICONO);
 	}
 
 	@Test

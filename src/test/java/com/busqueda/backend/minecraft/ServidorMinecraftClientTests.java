@@ -31,6 +31,7 @@ class ServidorMinecraftClientTests {
 
 			var respuesta = cliente.consultar(new DireccionServidor("localhost", servidor.getLocalPort()));
 
+			assertThat(respuesta.encendido()).isTrue();
 			assertThat(respuesta.version()).isEqualTo("Paper 1.21.4");
 			assertThat(respuesta.jugadoresConectados()).isEqualTo(3);
 			assertThat(respuesta.jugadoresMaximo()).isEqualTo(20);
@@ -39,6 +40,22 @@ class ServidorMinecraftClientTests {
 			assertThat(respuesta.descripcion().getFirst().color()).isEqualTo("#00AA00");
 			assertThat(respuesta.icono()).isEqualTo("data:image/png;base64,iVBORw0KGgo=");
 			assertThat(hostRecibido.get()).isEqualTo("localhost");
+		}
+	}
+
+	@Test
+	void detectaElProxyDelHostingConElServidorDormido() throws Exception {
+		// Respuesta real de exaroton con el servidor dormido
+		String estado = """
+				{"version":{"protocol":-1,"name":"§9◉ Sleeping"},"players":{"online":0,"max":30,"sample":[]},
+				 "description":{"text":"§2Binvenidos §4al servidor"},"modinfo":{"type":"FML","modList":[]}}
+				""";
+		try (ServerSocket servidor = new ServerSocket(0)) {
+			CompletableFuture.supplyAsync(() -> responder(servidor, estado));
+
+			var respuesta = cliente.consultar(new DireccionServidor("localhost", servidor.getLocalPort()));
+
+			assertThat(respuesta.encendido()).isFalse();
 		}
 	}
 

@@ -61,7 +61,7 @@ En local se leen del archivo `.env` (no se sube a git). En el servidor, defínel
 | `POST /api/jugadores/{uuid}/palabras-clave` `{ "palabraClave": "..." }` | Intenta desbloquear la siguiente pista |
 | `GET /api/ranking?jugador={uuid}` | Top 10 de jugadores con más pistas desbloqueadas (a igual cantidad, primero quien llegó antes a su última pista). Con `jugador` (opcional), si ese jugador no está en el top se devuelve su puesto en `miPuesto` |
 | `GET /api/penalizaciones` | Jugadores penalizados ahora (`penalizados`, con `penalizadoHasta`) y jugadores con al menos un error (`conErrores`), más la configuración (`maxErrores`, `duracionMinutos`) |
-| `GET /api/servidor/estado` | Estado del servidor de Minecraft: en línea, jugadores conectados/máximo, versión, nombre, ícono y descripción (MOTD) con colores. Se guarda 30 s en caché |
+| `GET /api/servidor/estado` | Estado del servidor de Minecraft: en línea, jugadores conectados/máximo, versión, nombre, ícono y descripción (MOTD) con colores. Si quien responde es el proxy del hosting con el servidor apagado o dormido (protocolo -1, como hace exaroton), se informa fuera de línea. Se guarda 30 s en caché |
 | `GET /api/twitch/estado` | Canal de Twitch: en vivo u offline, nombre, foto, título y juego (del stream en vivo o del último stream) y, en vivo, espectadores. Se guarda 60 s en caché |
 | `GET /api/status` | Comprueba que la API responde |
 | `GET /actuator/health` | Salud de la aplicación |

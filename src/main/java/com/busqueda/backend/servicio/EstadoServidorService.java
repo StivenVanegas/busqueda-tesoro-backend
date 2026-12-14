@@ -68,6 +68,11 @@ public class EstadoServidorService {
 			if (r.icono() != null) {
 				ultimoIcono = r.icono();
 			}
+			if (!r.encendido()) {
+				// Respondió el proxy del hosting: el servidor está apagado o dormido
+				return new EstadoServidor(true, false, nombre(), null, null, null, null, List.of(), null, ultimoIcono,
+						ahora);
+			}
 			return new EstadoServidor(true, true, nombre(), r.jugadoresConectados(), r.jugadoresMaximo(),
 					r.version(), r.latenciaMs(), r.descripcion(), TextoMinecraft.textoPlano(r.descripcion()),
 					ultimoIcono, ahora);
