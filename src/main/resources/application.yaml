@@ -31,6 +31,10 @@ app:
     # Errores seguidos que provocan la penalización y cuánto dura
     max-errores: 3
     duracion: 4h
+  seguimiento:
+    # Secreto para guardar la IP de cada intento como huella (no la IP real).
+    # Nunca lo escribas aquí: defínelo como variable de entorno
+    secreto: ${APP_SEGUIMIENTO_SECRETO:}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:4200}
   minecraft:

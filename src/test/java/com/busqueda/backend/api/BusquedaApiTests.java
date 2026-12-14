@@ -26,6 +26,7 @@ import com.busqueda.backend.dominio.Pista;
 import com.busqueda.backend.minecraft.MojangClient;
 import com.busqueda.backend.minecraft.PerfilMinecraft;
 import com.busqueda.backend.repositorio.DescubrimientoRepository;
+import com.busqueda.backend.repositorio.IntentoRepository;
 import com.busqueda.backend.repositorio.JugadorRepository;
 import com.busqueda.backend.repositorio.PistaRepository;
 
@@ -48,20 +49,24 @@ class BusquedaApiTests {
 	@Autowired
 	private DescubrimientoRepository descubrimientoRepository;
 
+	@Autowired
+	private IntentoRepository intentoRepository;
+
 	@MockitoBean
 	private MojangClient mojangClient;
 
 	@BeforeEach
 	void prepararDatos() {
 		pistaRepository.save(new Pista(1, "Creeper", "Ve al faro del norte."));
-		pistaRepository.save(new Pista(2, "Diamante rojo", "Busca bajo el puente de piedra."));
-		pistaRepository.save(new Pista(5, "Cofre final", "¡Encontraste el tesoro!"));
+		pistaRepository.save(new Pista(2, "Diamante", "Busca bajo el puente de piedra."));
+		pistaRepository.save(new Pista(5, "Cofre", "¡Encontraste el tesoro!"));
 		given(mojangClient.buscarPerfil(anyString())).willReturn(Optional.empty());
 		given(mojangClient.buscarPerfil("steve")).willReturn(Optional.of(new PerfilMinecraft(UUID_STEVE, "Steve")));
 	}
 
 	@AfterEach
 	void limpiar() {
+		intentoRepository.deleteAll();
 		descubrimientoRepository.deleteAll();
 		jugadorRepository.deleteAll();
 		pistaRepository.deleteAll();
@@ -101,11 +106,11 @@ class BusquedaApiTests {
 		registrar("steve").andExpect(status().isOk());
 
 		// No puede saltarse la primera pista aunque conozca la segunda palabra
-		enviar("diamante rojo")
+		enviar("diamante")
 				.andExpect(status().isUnprocessableContent())
 				.andExpect(jsonPath("$.codigo").value("PALABRA_INCORRECTA"));
 
-		// Mayúsculas, tildes y espacios no importan
+		// Mayúsculas, tildes y espacios alrededor no importan
 		enviar("  CRÉEPER ")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.nueva").value(true))
@@ -119,15 +124,15 @@ class BusquedaApiTests {
 				.andExpect(jsonPath("$.nueva").value(false))
 				.andExpect(jsonPath("$.progreso.pistas.length()").value(1));
 
-		enviar("Diamante Rojo").andExpect(status().isOk());
+		enviar("DIAMANTE").andExpect(status().isOk());
 
 		// Los huecos en la numeración (2 -> 5) no bloquean al jugador
-		enviar("cofre final")
+		enviar("cófre")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.pista.orden").value(5))
 				.andExpect(jsonPath("$.progreso.completada").value(true));
 
-		enviar("otra cosa")
+		enviar("otracosa")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.codigo").value("BUSQUEDA_COMPLETADA"));
 

@@ -6,6 +6,8 @@ spring:
 
 # Las pruebas no usan los valores del .env local: sin servicios externos configurados
 app:
+  seguimiento:
+    secreto: secreto-de-prueba
   minecraft:
     server-host: ""
     server-name: ""

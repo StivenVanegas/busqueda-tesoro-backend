@@ -9,7 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Configuración propia de la aplicación (prefijo {@code app} en application.yaml).
  */
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(Cors cors, Minecraft minecraft, Twitch twitch, Penalizacion penalizacion) {
+public record AppProperties(Cors cors, Minecraft minecraft, Twitch twitch, Penalizacion penalizacion,
+		Seguimiento seguimiento) {
 
 	public record Cors(List<String> allowedOrigins) {
 	}
@@ -19,6 +20,12 @@ public record AppProperties(Cors cors, Minecraft minecraft, Twitch twitch, Penal
 	 * @param duracion   cuánto tiempo queda bloqueado el jugador
 	 */
 	public record Penalizacion(int maxErrores, Duration duracion) {
+	}
+
+	/**
+	 * @param secreto clave para calcular la huella de las IP de los intentos; vacío para no guardarla
+	 */
+	public record Seguimiento(String secreto) {
 	}
 
 	/**

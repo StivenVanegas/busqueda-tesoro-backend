@@ -20,6 +20,7 @@ import com.busqueda.backend.dominio.Descubrimiento;
 import com.busqueda.backend.dominio.Jugador;
 import com.busqueda.backend.dominio.Pista;
 import com.busqueda.backend.repositorio.DescubrimientoRepository;
+import com.busqueda.backend.repositorio.IntentoRepository;
 import com.busqueda.backend.repositorio.JugadorRepository;
 import com.busqueda.backend.repositorio.PistaRepository;
 
@@ -42,8 +43,12 @@ class RankingApiTests {
 	@Autowired
 	private DescubrimientoRepository descubrimientoRepository;
 
+	@Autowired
+	private IntentoRepository intentoRepository;
+
 	@AfterEach
 	void limpiar() {
+		intentoRepository.deleteAll();
 		descubrimientoRepository.deleteAll();
 		jugadorRepository.deleteAll();
 		pistaRepository.deleteAll();

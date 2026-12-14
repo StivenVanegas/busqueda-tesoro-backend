@@ -13,9 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.busqueda.backend.config.AppProperties;
 import com.busqueda.backend.dominio.Descubrimiento;
+import com.busqueda.backend.dominio.Intento;
 import com.busqueda.backend.dominio.Jugador;
 import com.busqueda.backend.dominio.Pista;
 import com.busqueda.backend.repositorio.DescubrimientoRepository;
+import com.busqueda.backend.repositorio.IntentoRepository;
 import com.busqueda.backend.repositorio.JugadorRepository;
 import com.busqueda.backend.repositorio.PistaRepository;
 
@@ -31,16 +33,20 @@ public class BusquedaService {
 	private final JugadorRepository jugadorRepository;
 	private final PistaRepository pistaRepository;
 	private final DescubrimientoRepository descubrimientoRepository;
+	private final IntentoRepository intentoRepository;
+	private final HuellaIp huellaIp;
 	private final AppProperties.Penalizacion penalizacion;
 	private final Clock clock;
 
 	public BusquedaService(JugadorService jugadorService, JugadorRepository jugadorRepository,
 			PistaRepository pistaRepository, DescubrimientoRepository descubrimientoRepository,
-			AppProperties properties, Clock clock) {
+			IntentoRepository intentoRepository, HuellaIp huellaIp, AppProperties properties, Clock clock) {
 		this.jugadorService = jugadorService;
 		this.jugadorRepository = jugadorRepository;
 		this.pistaRepository = pistaRepository;
 		this.descubrimientoRepository = descubrimientoRepository;
+		this.intentoRepository = intentoRepository;
+		this.huellaIp = huellaIp;
 		this.penalizacion = properties.penalizacion();
 		this.clock = clock;
 	}
@@ -71,18 +77,21 @@ public class BusquedaService {
 	}
 
 	/**
+	 * Cada palabra queda registrada como {@link Intento}, con su resultado y su origen.
 	 * No se deshace la transacción ante un error de negocio: un intento fallido
 	 * debe quedar registrado aunque la respuesta sea un error.
 	 */
 	@Transactional(noRollbackFor = BusquedaException.class)
-	public Resultado enviarPalabra(UUID uuidJugador, String palabraClave) {
+	public Resultado enviarPalabra(UUID uuidJugador, String palabraClave, OrigenIntento origen) {
 		Jugador jugador = jugadorRepository.findParaActualizar(uuidJugador)
 				.orElseThrow(() -> new BusquedaException(BusquedaException.Tipo.JUGADOR_NO_REGISTRADO,
 						"El jugador no está registrado. Vuelve a ingresar tu nombre de Minecraft."));
 		Instant ahora = Instant.now(clock);
+		var registro = new RegistroIntento(jugador, palabraClave, origen, ahora);
 
 		jugador.cerrarPenalizacionVencida(ahora);
 		if (jugador.penalizadoEn(ahora)) {
+			registro.guardar(Intento.Resultado.BLOQUEADO, null);
 			throw penalizado(jugador, "Estás penalizado. Todavía no puedes escribir palabras clave.");
 		}
 
@@ -93,21 +102,61 @@ public class BusquedaService {
 				.filter(d -> NormalizadorPalabras.coinciden(d.getPista().getPalabraClave(), palabraClave))
 				.findFirst();
 		if (repetida.isPresent()) {
+			registro.guardar(Intento.Resultado.REPETIDA, repetida.get().getPista().getOrden());
 			return new Resultado(repetida.get(), false, progreso(jugador));
 		}
 
 		int ultimoOrden = descubiertas.isEmpty() ? 0 : descubiertas.getLast().getPista().getOrden();
-		Pista siguiente = pistaRepository.findFirstByOrdenGreaterThanOrderByOrdenAsc(ultimoOrden)
-				.orElseThrow(() -> new BusquedaException(BusquedaException.Tipo.BUSQUEDA_COMPLETADA,
-						"¡Ya completaste todas las pistas disponibles!"));
+		Optional<Pista> pendiente = pistaRepository.findFirstByOrdenGreaterThanOrderByOrdenAsc(ultimoOrden);
+		if (pendiente.isEmpty()) {
+			registro.guardar(Intento.Resultado.COMPLETADA, null);
+			throw new BusquedaException(BusquedaException.Tipo.BUSQUEDA_COMPLETADA,
+					"¡Ya completaste todas las pistas disponibles!");
+		}
+		Pista siguiente = pendiente.get();
 
 		if (!NormalizadorPalabras.coinciden(siguiente.getPalabraClave(), palabraClave)) {
-			throw registrarError(jugador, ahora);
+			BusquedaException error = registrarError(jugador, ahora);
+			registro.guardar(error.getTipo() == BusquedaException.Tipo.JUGADOR_PENALIZADO
+					? Intento.Resultado.PENALIZADO
+					: Intento.Resultado.INCORRECTA, siguiente.getOrden());
+			throw error;
 		}
 
+		registro.guardar(Intento.Resultado.CORRECTA, siguiente.getOrden());
 		jugador.reiniciarErrores();
 		Descubrimiento nuevo = descubrimientoRepository.save(new Descubrimiento(jugador, siguiente, ahora));
 		return new Resultado(nuevo, true, progreso(jugador));
+	}
+
+	/** Datos comunes de un intento; se guarda una vez conocido el resultado. */
+	private final class RegistroIntento {
+
+		private final Jugador jugador;
+		private final String palabra;
+		private final OrigenIntento origen;
+		private final Instant ahora;
+
+		RegistroIntento(Jugador jugador, String palabra, OrigenIntento origen, Instant ahora) {
+			this.jugador = jugador;
+			this.palabra = palabra.strip();
+			this.origen = origen != null ? origen : OrigenIntento.DESCONOCIDO;
+			this.ahora = ahora;
+		}
+
+		void guardar(Intento.Resultado resultado, Integer pistaOrden) {
+			intentoRepository.save(new Intento(jugador, palabra, resultado, pistaOrden, origen.dispositivo(),
+					jugadorAnterior(), huellaIp.de(origen.ip()), ahora));
+		}
+
+		/** El jugador que usó el navegador antes, si existe y es otro. */
+		private Jugador jugadorAnterior() {
+			UUID anterior = origen.jugadorAnterior();
+			if (anterior == null || anterior.equals(jugador.getUuid())) {
+				return null;
+			}
+			return jugadorRepository.findByUuid(anterior).orElse(null);
+		}
 	}
 
 	private BusquedaException registrarError(Jugador jugador, Instant ahora) {

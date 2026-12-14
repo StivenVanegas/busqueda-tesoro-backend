@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.busqueda.backend.dominio.Jugador;
 import com.busqueda.backend.dominio.Pista;
 import com.busqueda.backend.repositorio.DescubrimientoRepository;
+import com.busqueda.backend.repositorio.IntentoRepository;
 import com.busqueda.backend.repositorio.JugadorRepository;
 import com.busqueda.backend.repositorio.PistaRepository;
 
@@ -48,6 +49,9 @@ class PenalizacionApiTests {
 	@Autowired
 	private DescubrimientoRepository descubrimientoRepository;
 
+	@Autowired
+	private IntentoRepository intentoRepository;
+
 	/** Reloj controlado para poder "adelantar" el tiempo. */
 	@MockitoBean
 	private Clock clock;
@@ -66,6 +70,7 @@ class PenalizacionApiTests {
 
 	@AfterEach
 	void limpiar() {
+		intentoRepository.deleteAll();
 		descubrimientoRepository.deleteAll();
 		jugadorRepository.deleteAll();
 		pistaRepository.deleteAll();

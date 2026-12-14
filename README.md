@@ -17,6 +17,11 @@ API REST en Java 21 + Spring Boot 4.2 (Maven) con PostgreSQL (Neon). El frontend
    llegar a 3 errores seguidos el jugador no puede enviar palabras durante 4 horas (responde 429).
    Los errores vuelven a cero al desbloquear una pista o al terminar la penalización. Ambos valores
    se cambian en `application.yaml` (`app.penalizacion.max-errores` y `app.penalizacion.duracion`).
+6. Las palabras clave son **una sola palabra de letras** (con tildes y ñ). Lo que traiga números,
+   espacios o símbolos se rechaza (400 `DATOS_INVALIDOS`) sin contar como error.
+7. **Registro de intentos**: cada palabra enviada se guarda en la tabla `intento` con su resultado
+   (`CORRECTA`, `REPETIDA`, `INCORRECTA`, `PENALIZADO`, `BLOQUEADO`, `COMPLETADA`) y su origen,
+   para detectar a quien prueba palabras con varios nombres (ver *Revisar intentos*).
 
 ## Ejecutar
 
@@ -47,6 +52,7 @@ En local se leen del archivo `.env` (no se sube a git). En el servidor, defínel
 | `MINECRAFT_SERVER_PORT` | Puerto del servidor. Si se omite, se usa el registro DNS SRV o el 25565 |
 | `MINECRAFT_SERVER_NAME` | Nombre del servidor que se muestra en la página (Minecraft no lo envía) |
 | `APP_CORS_ALLOWED_ORIGINS` | Orígenes permitidos (por defecto `http://localhost:4200`) |
+| `APP_SEGUIMIENTO_SECRETO` | Secreto (texto aleatorio largo) para guardar la IP de cada intento como huella. Sin él, los intentos se guardan sin huella de IP. Si se cambia, las huellas nuevas dejan de coincidir con las viejas |
 | `PORT` | Puerto HTTP (por defecto 8080) |
 
 > Neon entrega la URL como `postgresql://usuario:clave@host/db?...`. Para JDBC antepone `jdbc:`,
@@ -58,7 +64,7 @@ En local se leen del archivo `.env` (no se sube a git). En el servidor, defínel
 |---------------|-------------|
 | `POST /api/jugadores` `{ "nombre": "Steve" }` | Valida el nombre con Mojang, registra al jugador y devuelve su progreso |
 | `GET /api/jugadores/{uuid}/progreso` | Pistas desbloqueadas, total de pistas, si completó la búsqueda, `errores`, `maxErrores` y `penalizadoHasta` (fin de la penalización activa o `null`) |
-| `POST /api/jugadores/{uuid}/palabras-clave` `{ "palabraClave": "..." }` | Intenta desbloquear la siguiente pista |
+| `POST /api/jugadores/{uuid}/palabras-clave` `{ "palabraClave": "..." }` | Intenta desbloquear la siguiente pista. Cabeceras opcionales para el registro: `X-Dispositivo` (ID del navegador) y `X-Jugador-Anterior` (UUID del jugador que usó antes ese navegador) |
 | `GET /api/ranking?jugador={uuid}` | Top 10 de jugadores con más pistas desbloqueadas (a igual cantidad, primero quien llegó antes a su última pista). Con `jugador` (opcional), si ese jugador no está en el top se devuelve su puesto en `miPuesto` |
 | `GET /api/penalizaciones` | Jugadores penalizados ahora (`penalizados`, con `penalizadoHasta`) y jugadores con al menos un error (`conErrores`), más la configuración (`maxErrores`, `duracionMinutos`) |
 | `GET /api/servidor/estado` | Estado del servidor de Minecraft: en línea, jugadores conectados/máximo, versión, nombre, ícono y descripción (MOTD) con colores. Si quien responde es el proxy del hosting con el servidor apagado o dormido (protocolo -1, como hace exaroton), se informa fuera de línea. Se guarda 30 s en caché |
@@ -90,9 +96,12 @@ Se cargan directamente en la base de datos, por ejemplo desde el *SQL Editor* de
 
 ```sql
 INSERT INTO pista (orden, palabra_clave, mensaje) VALUES
-  (1, 'ejemplo uno', 'Mensaje que lleva a la pista 2'),
-  (2, 'ejemplo dos', 'Mensaje que lleva a la pista 3');
+  (1, 'ejemplo', 'Mensaje que lleva a la pista 2'),
+  (2, 'tesoro', 'Mensaje que lleva a la pista 3');
 ```
+
+- `palabra_clave` debe ser **una sola palabra de letras**: la página no deja escribir números,
+  espacios ni símbolos, así que una palabra con ellos sería imposible de desbloquear.
 
 - `orden` define la secuencia (puede tener huecos: 1, 2, 5…).
 - Al desbloquear la última pista, el jugador ve su mensaje como final de la búsqueda.
@@ -104,6 +113,41 @@ SELECT j.nombre, count(d.id) AS pistas, max(d.descubierto_en) AS ultima
 FROM jugador j LEFT JOIN descubrimiento d ON d.jugador_id = j.id
 GROUP BY j.nombre ORDER BY pistas DESC, ultima;
 ```
+
+## Revisar intentos
+
+Cada intento guarda, además de la palabra y el resultado:
+
+- `dispositivo`: ID aleatorio que el navegador conserva aunque se cambie de jugador con "No soy yo".
+- `nombre_anterior` / `jugador_anterior_id`: el jugador que usó ese navegador antes que el actual.
+- `huella_ip`: HMAC de la IP. Dos intentos desde la misma red tienen la misma huella, pero la IP
+  real no se guarda.
+
+Son pistas para investigar, no pruebas: el navegador se puede borrar o usar en incógnito, y en una
+misma casa varias personas comparten IP. Consultas útiles en el *SQL Editor* de Neon:
+
+```sql
+-- Navegadores usados por más de un jugador
+SELECT dispositivo, string_agg(DISTINCT nombre_jugador, ', ') AS jugadores, count(*) AS intentos
+FROM intento WHERE dispositivo IS NOT NULL
+GROUP BY dispositivo HAVING count(DISTINCT jugador_id) > 1;
+
+-- Redes (huella de IP) usadas por más de un jugador
+SELECT huella_ip, string_agg(DISTINCT nombre_jugador, ', ') AS jugadores, count(*) AS intentos
+FROM intento WHERE huella_ip IS NOT NULL
+GROUP BY huella_ip HAVING count(DISTINCT jugador_id) > 1;
+
+-- Cambios de nombre registrados
+SELECT DISTINCT nombre_anterior, nombre_jugador FROM intento WHERE nombre_anterior IS NOT NULL;
+
+-- Últimos intentos de un jugador
+SELECT creado_en, palabra, resultado, pista_orden, nombre_anterior
+FROM intento WHERE nombre_jugador = 'Steve' ORDER BY creado_en DESC LIMIT 50;
+```
+
+> Detrás de un proxy o balanceador (Render, Railway, Nginx…) la IP que llega es la del proxy.
+> En ese caso activa `server.forward-headers-strategy: native` (o `framework`) para usar la IP
+> real del jugador, solo si el proxy reescribe la cabecera `X-Forwarded-For`.
 
 ## Estructura de paquetes (`com.busqueda.backend`)
 
