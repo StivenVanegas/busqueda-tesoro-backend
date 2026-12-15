@@ -1,0 +1,12 @@
+# Nunca meter secretos en la imagen
+.env
+.env.*
+!.env.example
+
+target/
+data/
+.git/
+.idea/
+.vscode/
+*.iml
+HELP.md

@@ -19,6 +19,8 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # Detrás del proxy de Render: toma la IP real del jugador de X-Forwarded-For
+  forward-headers-strategy: framework
 
 management:
   endpoints:

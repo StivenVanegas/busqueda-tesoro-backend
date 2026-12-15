@@ -145,9 +145,24 @@ SELECT creado_en, palabra, resultado, pista_orden, nombre_anterior
 FROM intento WHERE nombre_jugador = 'Steve' ORDER BY creado_en DESC LIMIT 50;
 ```
 
-> Detrás de un proxy o balanceador (Render, Railway, Nginx…) la IP que llega es la del proxy.
-> En ese caso activa `server.forward-headers-strategy: native` (o `framework`) para usar la IP
-> real del jugador, solo si el proxy reescribe la cabecera `X-Forwarded-For`.
+> Detrás de un proxy (Render, Vercel…) la IP que llega es la del proxy. Por eso `application.yaml` usa
+> `server.forward-headers-strategy: framework`, que toma la IP del jugador de la cabecera `X-Forwarded-For`.
+> Esa cabecera la puede inventar un cliente, así que la huella sirve como pista, no como prueba.
+
+## Desplegar en Render
+
+El repositorio trae un `Dockerfile` (Render no tiene Java nativo). En Render:
+
+1. **New → Web Service**, conecta este repositorio. Runtime: **Docker**. Plan: Free.
+2. **Health Check Path**: `/actuator/health`.
+3. **Environment**: define las variables de la tabla de arriba (no hace falta `PORT`: Render la pone).
+   Usa un `APP_SEGUIMIENTO_SECRETO` propio de producción, distinto al de tu `.env`.
+   `APP_CORS_ALLOWED_ORIGINS` = `https://busqueda-tesoro-qt.vercel.app` (solo se usa si el navegador
+   llama directo a Render; con el reenvío de Vercel no hace falta, pero no estorba).
+4. Al arrancar, Flyway aplica las migraciones en Neon.
+
+El `.dockerignore` deja fuera `.env`, así que la imagen nunca lleva credenciales.
+En el plan gratis, Render apaga el servicio tras 15 min sin tráfico y tarda cerca de un minuto en despertar.
 
 ## Estructura de paquetes (`com.busqueda.backend`)
 
